@@ -7,7 +7,6 @@
   },
   "upstream": {
     "baseUrl": "https://api.mistral.ai/v1",
-    "consoleBase": "https://console.mistral.ai/api",
     "outboundProxy": "",
     "timeoutMs": 300000
   },
@@ -27,8 +26,6 @@
     "modelAllowlist": [],
     "rateLimitPerMin": 0,
     "maxLogs": 500,
-    "logBody": false,
-    "exposeBilling": true,
     "billingPool": "api",
     "upstreamMaxConcurrency": 0,
     "upstreamQueueTimeoutMs": 10000

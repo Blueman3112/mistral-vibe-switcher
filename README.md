@@ -1,17 +1,17 @@
 # Mistral Vibe 分发网关（mistral-vibe-switcher）
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Node](https://img.shields.io/badge/node-%E2%89%A5%2018-green)
+![Node](https://img.shields.io/badge/node-%E2%89%A5%2020.3-green)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED)
 
-**零运行时依赖**的 Node.js 服务（仅用 Node ≥ 18 内置模块），将 Mistral **Vibe Code 订阅**包装成 OpenAI 兼容 API，附带多用户密钥、双额度池监控、并发与短排队控制、用量统计和网页控制台。
+直连模式下**零运行时依赖**的 Node.js 服务（仅用 Node ≥ 20.3 内置模块，推荐 Node 22），将 Mistral **Vibe Code 订阅**包装成 OpenAI Chat Completions 兼容 API，附带多用户密钥、双额度池监控、并发与短排队控制、用量统计和网页控制台。
 
 > 非官方项目，与 Mistral AI 无隶属关系。将个人订阅分发给多人或修改客户端标识可能违反 Mistral 服务条款，请自行评估并承担风险。
 
 ## 核心特性
 
 - 🌐 **OpenAI 兼容接口**：`/v1/chat/completions`、`/v1/embeddings`、`/v1/fim/completions`、`/v1/models`，支持 SSE 流式字节透传并从末尾 chunk 读取 `usage` 计费
-- 💳 **双额度池监控 & 出站池切换**：并列展示 `vibe_budget` 与 `api_budget` 月度额度（≥80% 预警）；支持全局切换出站计费池（API usage / Vibe & Studio）
+- 💳 **双额度池监控 & 出站池切换**：并列展示 `vibe_budget` 与 `api_budget` 月度额度（≥80% 预警）；支持全局切换出站计费池（API usage 默认不改写请求，Vibe & Studio 通过注入未公开字段 `metadata.call_source = "vibe_code"` 归入大池，依赖上游行为且可能随时失效）
 - 📊 **近 10 天分池用量柱状图**：按 API / Vibe 出站池分色堆叠展示每日请求数与峰值，一目了然
 - 🔑 **多用户密钥管理**：独立 `mvk_…` 密钥，支持按 Key 设置月额度（USD）、有效期、独立模型白名单、**单 Key 最大并发数（in-flight concurrency）**，可随时停用或重置用量
 - 🚦 **上游全局并发上限 & 有界短排队**：支持设置上游全局最大并发数与满并发 FIFO 排队超时（设为 `0` 时满并发直接返回 `429`），普通响应、SSE 流式及客户端断连均自动释放槽位
@@ -86,13 +86,13 @@ API Key:  mvk_…（在控制台「用户密钥」创建）
 Model:    mistral-vibe-cli-latest / mistral-large-4 / codestral-2508 / …
 ```
 
-支持 Claude Code、Cline、Roo Code、OpenCode、Cherry Studio 等所有 OpenAI 兼容客户端。鉴权支持 `Authorization: Bearer mvk_…` 或 `x-api-key: mvk_…`。
+支持 Cline、Roo Code、OpenCode、Cherry Studio 等 **OpenAI Chat Completions** 兼容客户端；暂不支持 OpenAI `/v1/responses` 与 Anthropic `/v1/messages`（Claude Code 需经 `magpie` 等协议转换桥接后接入）。鉴权支持 `Authorization: Bearer mvk_…` 或 `x-api-key: mvk_…`。
 
 ### 请求透传与兼容改写
 
-- 普通聊天请求按**原始字节透传**，不做无谓的二次序列化；非流式原样透传上游状态码与错误 JSON；流式按字节转发 SSE。
+- 默认 `api` 出站池下，若消息不含 `reasoning_*` 字段且模型名无需归一化，聊天请求按**原始字节透传**，不做二次序列化；切到 `vibe` 池时会重新序列化 JSON 以注入 `metadata.call_source = "vibe_code"`。非流式原样透传上游状态码与错误 JSON；流式按字节转发 SSE。
 - 当消息体携带 `reasoning_content` / `reasoning` / `reasoning_details` 时，按 [magpie-mistral-code](https://github.com/songlairui/magpie-mistral-code) 的 `mistralBody` 规则归一为 `content` 里的 `{type:"thinking"}` 片段并移除原字段，避免 Mistral 返回 `422 extra_forbidden`。
-- 模型名容错：自动剥离常见 provider 前缀与末尾 `[1m]` 后缀，原始请求名记入日志 `requestedModel`。
+- 模型名容错：自动剥离特定 provider 前缀（`ownmistral` / `mistral-vibe` / `mistral` / `openai`）与末尾 `[1m]` 后缀，原始请求名记入日志 `requestedModel`。
 - 不透传客户端自定义请求头，仅发送 `Authorization` / `Accept` / `Content-Type`。
 
 ---
@@ -117,7 +117,7 @@ Model:    mistral-vibe-cli-latest / mistral-large-4 / codestral-2508 / …
 | 字段 | 说明 |
 | --- | --- |
 | `port` | 服务监听端口（默认 `3124`，可用 `PORT` 环境变量覆盖） |
-| `upstream.outboundProxy` | 可选 HTTP 出站代理（留空或 `off` 为直连） |
+| `upstream.outboundProxy` | 可选 HTTP 出站代理（留空或 `off` 为直连；启用代理需额外 `npm i undici`，且修改后需重启进程生效） |
 | `upstream.timeoutMs` | 上游请求超时毫秒数（默认 `300000`） |
 | `accounts` | 上游 Mistral 账号池（`name` / `key` / `enabled` / `note`） |
 | `strategy` | 调度策略：`round-robin`（轮询）或 `least-used`（最少使用优先） |
@@ -126,6 +126,7 @@ Model:    mistral-vibe-cli-latest / mistral-large-4 / codestral-2508 / …
 | `settings.upstreamMaxConcurrency` | 上游全局最大并发数（`0` = 不限） |
 | `settings.upstreamQueueTimeoutMs` | 满并发排队等待超时毫秒数（默认 `10000`，`0` = 直接返回 `429`） |
 | `settings.rateLimitPerMin` | 单 Key 每分钟请求数上限（`0` = 不限） |
+| `settings.maxLogs` | 内存与日志文件保留条数上限（默认 `500`，修改后需重启进程生效） |
 | `settings.modelAllowlist` | 全局模型白名单（留空 = 全部允许） |
 
 ---
