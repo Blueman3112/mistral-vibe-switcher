@@ -153,6 +153,11 @@ data/                运行时数据（已在 .gitignore 排除，切勿提交�
 - 费用按 Mistral 官方列表价（`lib/mistral.js` 中的 `PRICES`）估算，缓存命中按 `cache_read` 计价，与上游实际账单可能存在轻微尾差。
 - 上游 Key 如不慎泄露，请立即前往 Mistral 控制台轮换。
 
+## 启发与参考
+
+- [cline-pass-switcher](https://github.com/munmunjaklin458-afk/cline-pass-switcher) —— 本项目的整体架构、零依赖代理形态与控制台设计灵感来源
+- [magpie-mistral-code](https://github.com/songlairui/magpie-mistral-code) —— `reasoning_*` 思考字段转 `{type:"thinking"}` 的 `mistralBody` 归一化规则参考
+
 ## License
 
 [MIT](LICENSE)
