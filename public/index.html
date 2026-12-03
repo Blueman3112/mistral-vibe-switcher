@@ -68,7 +68,13 @@
         <div class="budget-pool">
           <div class="budget-pool-head">
             <span class="budget-label">Vibe Code 月度预算</span>
-            <span id="vibeBudgetBadge" class="pill hidden"></span>
+            <div class="budget-pool-badges">
+              <span id="vibePoolActive" class="pool-active-badge vibe hidden" title="当前出站计费池：Vibe &amp; Studio 大池（推荐）">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M5.4 8.2 7.2 10l3.6-3.8"/></svg>
+                <span>当前出站</span>
+              </span>
+              <span id="vibeBudgetBadge" class="pill hidden"></span>
+            </div>
           </div>
           <div class="budget-value"><span id="budgetUsed">—</span><span class="dim" id="budgetTotal"></span></div>
           <div class="progress"><div id="budgetBar" class="progress-fill"></div></div>
@@ -77,7 +83,13 @@
         <div class="budget-pool api-budget" id="apiBudgetBox">
           <div class="budget-pool-head">
             <span class="budget-label">API 月度额度 <span class="pool-note">第三方工具 / 网关</span></span>
-            <span id="apiBudgetBadge" class="pill hidden"></span>
+            <div class="budget-pool-badges">
+              <span id="apiPoolActive" class="pool-active-badge api-warn hidden" title="当前正在使用 API 小池，建议在「设置」中切回 Vibe &amp; Studio 大池">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 5v3.5M8 11h.01"/></svg>
+                <span>当前出站</span>
+              </span>
+              <span id="apiBudgetBadge" class="pill hidden"></span>
+            </div>
           </div>
           <div class="budget-value"><span id="apiBudgetUsed">—</span><span class="dim" id="apiBudgetTotal"></span></div>
           <div class="progress"><div id="apiBudgetBar" class="progress-fill"></div></div>
@@ -250,24 +262,24 @@
             <div class="field-label">出站计费池</div>
             <div class="pool-options" role="radiogroup" aria-label="出站计费池">
               <label class="pool-option selected">
-                <input type="radio" name="billingPool" value="api" checked>
+                <input type="radio" name="billingPool" value="vibe" checked>
                 <span class="pool-option-body">
                   <span class="pool-option-title">
-                    <strong>API usage</strong>
-                    <span class="pool-tag">$15 池 · 默认</span>
+                    <strong>Vibe &amp; Studio</strong>
+                    <span class="pool-tag">$150 池 · 默认</span>
                   </span>
-                  <span class="pool-option-desc">请求不注入 metadata，流量记入 API 月度额度</span>
+                  <span class="pool-option-desc">转发前注入 call_source，流量记入 Vibe Code 月度预算</span>
                 </span>
                 <span class="pool-radio" aria-hidden="true"></span>
               </label>
               <label class="pool-option">
-                <input type="radio" name="billingPool" value="vibe">
+                <input type="radio" name="billingPool" value="api">
                 <span class="pool-option-body">
                   <span class="pool-option-title">
-                    <strong>Vibe &amp; Studio</strong>
-                    <span class="pool-tag">$150 池</span>
+                    <strong>API usage</strong>
+                    <span class="pool-tag">$15 池</span>
                   </span>
-                  <span class="pool-option-desc">转发前注入 call_source，流量记入 Vibe Code 月度预算</span>
+                  <span class="pool-option-desc">请求不注入 metadata，流量记入 API 月度额度</span>
                 </span>
                 <span class="pool-radio" aria-hidden="true"></span>
               </label>
@@ -321,6 +333,18 @@
       <button type="submit" class="primary">保存</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="poolConfirmDialog" class="modal">
+  <div class="modal-card">
+    <h2>确认切换到 API usage 池？</h2>
+    <p class="dim">API usage 池月度额度较小（通常为 $15），持续调用容易很快用尽。建议继续使用 <strong>Vibe &amp; Studio 大池</strong>（通常为 $150）。</p>
+    <p class="dim small">确定仍要切换到 API usage 池吗？</p>
+    <div class="modal-actions">
+      <button type="button" id="poolConfirmCancel" class="primary">继续使用 Vibe 池</button>
+      <button type="button" id="poolConfirmOk" class="warn-btn">仍要切换至 API 池</button>
+    </div>
+  </div>
 </dialog>
 
 <div id="toast" class="toast"></div>

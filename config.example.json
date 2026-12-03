@@ -26,7 +26,7 @@
     "modelAllowlist": [],
     "rateLimitPerMin": 0,
     "maxLogs": 500,
-    "billingPool": "api",
+    "billingPool": "vibe",
     "upstreamMaxConcurrency": 0,
     "upstreamQueueTimeoutMs": 10000
   }

@@ -480,10 +480,16 @@ function renderAll() {
   renderSettings();
 }
 
+function normalizeBillingPool(v) {
+  return v === 'api' ? 'api' : 'vibe';
+}
+
+let confirmedApiPool = false;
+
 function renderHeader() {
   const accounts = S.config.accounts || [];
   const active = accounts.filter((a) => a.enabled).length;
-  const poolLabel = S.config.settings?.billingPool === 'vibe' ? '出站 Vibe 池' : '出站 API 池';
+  const poolLabel = normalizeBillingPool(S.config.settings?.billingPool) === 'vibe' ? '出站 Vibe 池' : '出站 API 池';
   $('#subtitle').textContent = `v${S.version} · ${active} 个上游账号 · ${S.config.keys.length} 个用户密钥 · ${S.config.strategy === 'least-used' ? '最少使用优先' : '轮询'} · ${poolLabel}`;
   const plan = S.budget?.subscription;
   const planName = plan?.plan || plan?.name || plan?.plan_name || (S.budget?.budget?.vibe_budget ? 'Vibe Code' : '—');
@@ -545,6 +551,10 @@ function renderBudget() {
     metaEl: $('#apiBudgetMeta'),
     emptyText: b ? '上游未返回 API 额度' : (S.budget?.error || '读取预算失败'),
   });
+
+  const activePool = normalizeBillingPool(S.config.settings?.billingPool);
+  $('#vibePoolActive')?.classList.toggle('hidden', activePool !== 'vibe');
+  $('#apiPoolActive')?.classList.toggle('hidden', activePool !== 'api');
 
   const keys = Object.values(S.usage?.keys || {});
   const sum = keys.reduce((acc, item) => ({
@@ -720,7 +730,7 @@ function renderModels() {
 }
 
 function syncBillingPoolUI(value) {
-  const pool = value === 'vibe' ? 'vibe' : 'api';
+  const pool = normalizeBillingPool(value);
   $$('#settingsForm input[name="billingPool"]').forEach((input) => {
     const checked = input.value === pool;
     input.checked = checked;
@@ -728,12 +738,43 @@ function syncBillingPoolUI(value) {
   });
 }
 
+function confirmSwitchToApiPool() {
+  const dlg = $('#poolConfirmDialog');
+  const okBtn = $('#poolConfirmOk');
+  const cancelBtn = $('#poolConfirmCancel');
+  if (!dlg || !okBtn || !cancelBtn) return Promise.resolve(true);
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (result) => {
+      if (settled) return;
+      settled = true;
+      okBtn.removeEventListener('click', onOk);
+      cancelBtn.removeEventListener('click', onCancel);
+      dlg.removeEventListener('cancel', onCancel);
+      if (dlg.open) dlg.close();
+      resolve(result);
+    };
+    const onOk = () => done(true);
+    const onCancel = (e) => {
+      if (e?.type === 'cancel') e.preventDefault();
+      done(false);
+    };
+    okBtn.addEventListener('click', onOk);
+    cancelBtn.addEventListener('click', onCancel);
+    dlg.addEventListener('cancel', onCancel);
+    dlg.showModal();
+  });
+}
+
 function renderSettings() {
   const f = $('#settingsForm');
   const s = S.config.settings || {};
   const up = S.config.upstream || {};
+  const pool = normalizeBillingPool(s.billingPool);
+  confirmedApiPool = pool === 'api';
   f.defaultModel.value = s.defaultModel || '';
-  syncBillingPoolUI(s.billingPool);
+  syncBillingPoolUI(pool);
   f.rateLimitPerMin.value = s.rateLimitPerMin || 0;
   f.maxLogs.value = s.maxLogs || 500;
   f.timeoutMs.value = up.timeoutMs || 300000;
@@ -830,9 +871,21 @@ $('#keyEditForm').addEventListener('submit', async (e) => {
 
 /* ---------------- 设置 ---------------- */
 
-$('#settingsForm').addEventListener('change', (e) => {
-  if (e.target.matches('input[name="billingPool"]')) {
-    syncBillingPoolUI(e.target.value);
+$('#settingsForm').addEventListener('change', async (e) => {
+  if (!e.target.matches('input[name="billingPool"]')) return;
+  if (e.target.value === 'api') {
+    if (!confirmedApiPool) {
+      const ok = await confirmSwitchToApiPool();
+      if (!ok) {
+        syncBillingPoolUI('vibe');
+        return;
+      }
+      confirmedApiPool = true;
+    }
+    syncBillingPoolUI('api');
+  } else {
+    confirmedApiPool = false;
+    syncBillingPoolUI('vibe');
   }
 });
 
@@ -840,7 +893,15 @@ $('#settingsForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target;
   const allow = settingsAllowlistPicker.getValue();
-  const billingPool = f.querySelector('input[name="billingPool"]:checked')?.value || 'api';
+  const billingPool = f.querySelector('input[name="billingPool"]:checked')?.value === 'api' ? 'api' : 'vibe';
+  if (billingPool === 'api' && !confirmedApiPool) {
+    const ok = await confirmSwitchToApiPool();
+    if (!ok) {
+      syncBillingPoolUI('vibe');
+      return;
+    }
+    confirmedApiPool = true;
+  }
   const rawQueueTimeout = f.upstreamQueueTimeoutMs.value.trim();
   const upstreamQueueTimeoutMs = rawQueueTimeout === ''
     ? 10000

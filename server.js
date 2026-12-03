@@ -379,7 +379,7 @@ async function handleProxy(req, res, suffix, { allowStream = true } = {}) {
     const rewritten = JSON.stringify(body);
     forwardBody = suffix === '/chat/completions' ? mistralBody(rewritten) : rewritten;
   }
-  const billingPool = config.settings.billingPool === 'vibe' ? 'vibe' : 'api';
+  const billingPool = config.settings.billingPool === 'api' ? 'api' : 'vibe';
   if (billingPool === 'vibe') forwardBody = applyCallSource(forwardBody);
   const transformed = forwardBody !== raw;
 
@@ -843,7 +843,7 @@ async function apiSettings(req, res) {
   if (s.maxLogs !== undefined) next.maxLogs = Math.max(50, Math.min(5000, Number(s.maxLogs) || 500));
   if (s.logBody !== undefined) next.logBody = !!s.logBody;
   if (s.exposeBilling !== undefined) next.exposeBilling = !!s.exposeBilling;
-  if (s.billingPool !== undefined) next.billingPool = s.billingPool === 'vibe' ? 'vibe' : 'api';
+  if (s.billingPool !== undefined) next.billingPool = s.billingPool === 'api' ? 'api' : 'vibe';
   if (s.upstreamMaxConcurrency !== undefined) {
     next.upstreamMaxConcurrency = parseBoundedInt(s.upstreamMaxConcurrency, 0, 0, 1000);
   }

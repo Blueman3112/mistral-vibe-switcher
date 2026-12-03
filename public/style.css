@@ -226,6 +226,15 @@ button.ghost { background: transparent; }
 button.mini { padding: 4px 9px; font-size: 12px; border-radius: 7px; }
 button.danger { color: var(--red); border-color: rgba(229, 83, 75, .4); }
 button.danger:hover { background: rgba(229, 83, 75, .12); }
+button.warn-btn {
+  color: var(--orange);
+  border-color: rgba(240, 165, 60, .42);
+  background: rgba(240, 165, 60, .08);
+}
+button.warn-btn:hover {
+  background: rgba(240, 165, 60, .16);
+  border-color: rgba(240, 165, 60, .6);
+}
 
 input, textarea, select {
   font: inherit;
@@ -409,6 +418,44 @@ select { width: auto; }
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
+}
+.budget-pool-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pool-active-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.pool-active-badge svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+.pool-active-badge.vibe {
+  color: var(--accent2);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+.pool-active-badge.api-warn {
+  color: var(--orange);
+  background: rgba(240, 165, 60, .11);
+  border-color: rgba(240, 165, 60, .30);
 }
 .budget-label { font-size: 12px; color: var(--dim); letter-spacing: .04em; }
 .pool-note {
