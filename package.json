@@ -1,0 +1,15 @@
+{
+  "name": "mistral-vibe-switcher",
+  "version": "0.1.0",
+  "description": "Mistral Vibe 订阅分发网关：OpenAI 兼容 API、双额度池监控、多用户密钥、并发与排队控制及网页控制台（零依赖 Node）",
+  "private": false,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "init": "node scripts/init.mjs"
+  }
+}

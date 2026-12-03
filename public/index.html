@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mistral Vibe 分发控制台</title>
+<script>
+(() => {
+  try {
+    const m = localStorage.getItem('mvs_theme');
+    const mode = m === 'light' || m === 'night' || m === 'auto' ? m : 'auto';
+    const resolved = mode === 'auto'
+      ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'night')
+      : mode;
+    document.documentElement.dataset.themeMode = mode;
+    document.documentElement.dataset.theme = resolved;
+  } catch { /* ignore */ }
+})();
+</script>
+<link rel="stylesheet" href="/style.css?v=__ASSET_V__">
+</head>
+<body>
+
+<div id="login" class="login hidden">
+  <form id="loginForm" class="login-card" autocomplete="on">
+    <div class="logo">M</div>
+    <h1>Mistral Vibe 分发控制台</h1>
+    <p class="dim">输入面板密码以继续</p>
+    <input type="password" id="password" placeholder="面板密码" autocomplete="current-password" required>
+    <button type="submit" class="primary">登录</button>
+    <p id="loginError" class="err"></p>
+  </form>
+</div>
+
+<div id="app" class="hidden">
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo small">M</span>
+      <div>
+        <h1>Mistral Vibe 分发控制台</h1>
+        <p class="dim" id="subtitle">加载中…</p>
+      </div>
+    </div>
+    <div class="head-right">
+      <span id="planBadge" class="badge">—</span>
+      <div id="themeSwitch" class="theme-switch" role="group" aria-label="主题模式">
+        <button type="button" data-theme-mode="light" title="浅色模式 (Light)" aria-pressed="false">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4"/></svg>
+          <span>浅色</span>
+        </button>
+        <button type="button" data-theme-mode="night" title="夜间模式 (Night)" aria-pressed="false">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.8 10.2A5.3 5.3 0 0 1 5.8 3.2a5.5 5.5 0 1 0 7 7Z"/></svg>
+          <span>夜间</span>
+        </button>
+        <button type="button" data-theme-mode="auto" title="跟随系统 (Auto)" aria-pressed="false">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11Z" fill="currentColor" stroke="none"/></svg>
+          <span>自动</span>
+        </button>
+      </div>
+      <button id="refreshBtn" class="ghost" title="刷新">刷新</button>
+      <button id="logoutBtn" class="ghost">退出</button>
+    </div>
+  </header>
+
+  <section class="budget-card">
+    <div class="budget-main">
+      <div class="budget-pools">
+        <div class="budget-pool">
+          <div class="budget-pool-head">
+            <span class="budget-label">Vibe Code 月度预算</span>
+            <span id="vibeBudgetBadge" class="pill hidden"></span>
+          </div>
+          <div class="budget-value"><span id="budgetUsed">—</span><span class="dim" id="budgetTotal"></span></div>
+          <div class="progress"><div id="budgetBar" class="progress-fill"></div></div>
+          <div class="dim small budget-meta" id="budgetReset">—</div>
+        </div>
+        <div class="budget-pool api-budget" id="apiBudgetBox">
+          <div class="budget-pool-head">
+            <span class="budget-label">API 月度额度 <span class="pool-note">第三方工具 / 网关</span></span>
+            <span id="apiBudgetBadge" class="pill hidden"></span>
+          </div>
+          <div class="budget-value"><span id="apiBudgetUsed">—</span><span class="dim" id="apiBudgetTotal"></span></div>
+          <div class="progress"><div id="apiBudgetBar" class="progress-fill"></div></div>
+          <div class="dim small budget-meta" id="apiBudgetMeta">—</div>
+        </div>
+      </div>
+    </div>
+    <div class="budget-side">
+      <div><span class="dim">本月请求</span><strong id="monthRequests">—</strong></div>
+      <div><span class="dim">本月 tokens</span><strong id="monthTokens">—</strong></div>
+      <div><span class="dim">本月估算费用</span><strong id="monthCost">—</strong></div>
+    </div>
+  </section>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="overview" class="active">概览</button>
+    <button data-tab="accounts">上游账号</button>
+    <button data-tab="keys">用户密钥</button>
+    <button data-tab="logs">请求日志</button>
+    <button data-tab="settings">设置</button>
+  </nav>
+
+  <main>
+    <!-- 概览 -->
+    <section id="tab-overview" class="tab active">
+      <div class="grid stats">
+        <div class="card stat"><span class="dim">今日请求</span><strong id="todayRequests">—</strong></div>
+        <div class="card stat"><span class="dim">今日 tokens</span><strong id="todayTokens">—</strong></div>
+        <div class="card stat"><span class="dim">今日估算费用</span><strong id="todayCost">—</strong></div>
+        <div class="card stat"><span class="dim">活跃用户密钥</span><strong id="activeKeys">—</strong></div>
+      </div>
+
+      <div class="grid two">
+        <div class="card">
+          <h2>接入信息</h2>
+          <div class="kv">
+            <span class="dim">Base URL</span>
+            <code id="baseUrl">—</code>
+            <button class="mini" data-copy="baseUrl">复制</button>
+          </div>
+          <div class="kv">
+            <span class="dim">默认模型</span>
+            <code id="defaultModel">—</code>
+          </div>
+          <div class="kv">
+            <span class="dim">API Key</span>
+            <code>在「用户密钥」里创建，形如 mvk_…</code>
+          </div>
+          <pre id="curlExample" class="code"></pre>
+        </div>
+
+        <div class="card chart-card">
+          <div class="card-head">
+            <h2>近 10 天用量</h2>
+            <div class="chart-legend" aria-label="出站计费池图例">
+              <span class="legend-item"><span class="legend-dot api"></span>API 池</span>
+              <span class="legend-item"><span class="legend-dot vibe"></span>Vibe 池</span>
+            </div>
+          </div>
+          <div id="chart" class="chart"></div>
+          <div id="chartFoot" class="chart-foot dim small"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>可用模型</h2>
+          <button class="mini" id="reloadModels">刷新模型</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>模型 ID</th><th>上下文</th><th>计费模型</th><th>能力</th></tr></thead>
+            <tbody id="modelRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 上游账号 -->
+    <section id="tab-accounts" class="tab">
+      <div class="card">
+        <div class="card-head">
+          <h2>上游 Mistral 账号</h2>
+          <label class="inline">调度策略
+            <select id="strategy">
+              <option value="round-robin">轮询</option>
+              <option value="least-used">最少使用优先</option>
+            </select>
+          </label>
+        </div>
+        <p class="dim small">一个账号即可。配置多个时，遇到 401/403/429/5xx 会自动切换到下一个。</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>名称</th><th>Key</th><th>状态</th><th>本月请求</th><th>本月费用</th><th>备注</th><th>操作</th></tr></thead>
+            <tbody id="accountRows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>添加账号</h2>
+        <form id="accountForm" class="form-row">
+          <input name="name" placeholder="名称（如：主账号）" required>
+          <input name="key" placeholder="Mistral Vibe Key（mstrl_…）" required>
+          <input name="note" placeholder="备注（可选）">
+          <button class="primary" type="submit">添加</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 用户密钥 -->
+    <section id="tab-keys" class="tab">
+      <div class="card">
+        <div class="card-head">
+          <h2>下游用户密钥</h2>
+          <span class="dim small">每个用户一把独立 Key，可单独设额度、有效期与模型白名单</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>用户</th><th>API Key</th><th>模型白名单</th><th>本月额度</th><th>并发上限</th><th>本月已用</th><th>请求</th><th>最后使用</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody id="keyRows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>新建用户密钥</h2>
+        <form id="keyForm" class="key-create-form">
+          <div class="form-row">
+            <input name="name" placeholder="用户名称" required>
+            <input name="quotaUsd" type="number" min="0" step="0.01" placeholder="月额度 USD（0 = 不限）">
+            <input name="maxConcurrency" type="number" min="0" max="1000" step="1" placeholder="并发上限（0 = 不限）">
+            <input name="expiresAt" type="date" title="有效期（可选）">
+            <button class="primary" type="submit">生成</button>
+          </div>
+          <div class="field-block">
+            <div class="field-label">模型白名单（从列表勾选，不勾选 = 不额外限制，仍受全局白名单约束）</div>
+            <div id="keyAddAllowlistPicker" class="model-picker"></div>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- 日志 -->
+    <section id="tab-logs" class="tab">
+      <div class="card">
+        <div class="card-head">
+          <h2>请求日志</h2>
+          <button class="mini" id="reloadLogs">刷新</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>时间</th><th>用户</th><th>模型</th><th>出站池</th><th>状态</th><th>耗时</th><th>输入</th><th>输出</th><th>费用</th><th>流式</th></tr></thead>
+            <tbody id="logRows"></tbody>
+          </table>
+        </div>
+        <div id="logPager" class="pagination hidden"></div>
+      </div>
+    </section>
+
+    <!-- 设置 -->
+    <section id="tab-settings" class="tab">
+      <div class="card">
+        <div class="card-head">
+          <h2>服务设置</h2>
+          <button class="primary" type="submit" form="settingsForm">保存设置</button>
+        </div>
+        <form id="settingsForm" class="form-grid">
+          <div class="wide field-block">
+            <div class="field-label">出站计费池</div>
+            <div class="pool-options" role="radiogroup" aria-label="出站计费池">
+              <label class="pool-option selected">
+                <input type="radio" name="billingPool" value="api" checked>
+                <span class="pool-option-body">
+                  <span class="pool-option-title">
+                    <strong>API usage</strong>
+                    <span class="pool-tag">$15 池 · 默认</span>
+                  </span>
+                  <span class="pool-option-desc">请求不注入 metadata，流量记入 API 月度额度</span>
+                </span>
+                <span class="pool-radio" aria-hidden="true"></span>
+              </label>
+              <label class="pool-option">
+                <input type="radio" name="billingPool" value="vibe">
+                <span class="pool-option-body">
+                  <span class="pool-option-title">
+                    <strong>Vibe &amp; Studio</strong>
+                    <span class="pool-tag">$150 池</span>
+                  </span>
+                  <span class="pool-option-desc">转发前注入 call_source，流量记入 Vibe Code 月度预算</span>
+                </span>
+                <span class="pool-radio" aria-hidden="true"></span>
+              </label>
+            </div>
+          </div>
+          <label>默认模型 <input name="defaultModel" list="modelIdList" placeholder="mistral-vibe-cli-latest"></label>
+          <datalist id="modelIdList"></datalist>
+          <label>每分钟限流（0 = 不限） <input name="rateLimitPerMin" type="number" min="0"></label>
+          <label>日志保留条数 <input name="maxLogs" type="number" min="50" max="5000"></label>
+          <label>上游超时（毫秒） <input name="timeoutMs" type="number" min="10000" step="1000"></label>
+          <label>上游最大并发（0 = 不限） <input name="upstreamMaxConcurrency" type="number" min="0" max="1000" step="1"></label>
+          <label>满并发排队超时（毫秒，0 = 直接 429） <input name="upstreamQueueTimeoutMs" type="number" min="0" max="120000" step="500"></label>
+          <div class="wide field-block">
+            <div class="field-label">全局模型白名单（从列表勾选，不勾选 = 全部允许）</div>
+            <div id="settingsAllowlistPicker" class="model-picker"></div>
+          </div>
+          <label class="wide">出站代理（留空 = 直连；支持 http://127.0.0.1:7890）
+            <input name="outboundProxy" placeholder="off 或 http://127.0.0.1:7890">
+          </label>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>修改面板密码</h2>
+        <form id="passwordForm" class="form-row">
+          <input name="current" type="password" placeholder="当前密码" required autocomplete="current-password">
+          <input name="next" type="password" placeholder="新密码（至少 8 位）" required autocomplete="new-password">
+          <button class="primary" type="submit">修改</button>
+        </form>
+      </div>
+    </section>
+  </main>
+</div>
+
+<dialog id="keyDialog" class="modal">
+  <form id="keyEditForm" class="modal-card modal-wide">
+    <h2>编辑用户密钥</h2>
+    <div class="modal-grid">
+      <label>用户名称 <input name="name" required></label>
+      <label>月额度 USD（0 = 不限） <input name="quotaUsd" type="number" min="0" step="0.01"></label>
+      <label>最大并发数（0 = 不限） <input name="maxConcurrency" type="number" min="0" max="1000" step="1"></label>
+      <label>有效期（可选） <input name="expiresAt" type="date"></label>
+    </div>
+    <div class="field-block">
+      <div class="field-label">模型白名单（从列表勾选，不勾选 = 不额外限制，仍受全局白名单约束）</div>
+      <div id="keyEditAllowlistPicker" class="model-picker"></div>
+    </div>
+    <label class="check"><input type="checkbox" name="enabled"> 启用该密钥</label>
+    <div class="modal-actions">
+      <button type="button" id="keyEditCancel">取消</button>
+      <button type="submit" class="primary">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast"></div>
+<script src="/app.js?v=__ASSET_V__"></script>
+</body>
+</html>

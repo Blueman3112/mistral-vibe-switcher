@@ -1,0 +1,10 @@
+data
+node_modules
+.git
+*.log
+README.md
+LICENSE
+docs
+config.example.json
+部署说明*.md
+项目说明*.md

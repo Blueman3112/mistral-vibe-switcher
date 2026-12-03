@@ -1,0 +1,16 @@
+services:
+  mistral-vibe-console:
+    build: .
+    container_name: mistral-vibe-console
+    restart: unless-stopped
+    environment:
+      - DATA_DIR=/data
+    volumes:
+      - ./data:/data
+    ports:
+      - "127.0.0.1:3124:3124"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
