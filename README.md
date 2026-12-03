@@ -6,6 +6,8 @@
 
 直连模式下**零运行时依赖**的 Node.js 服务（仅用 Node ≥ 20.3 内置模块，推荐 Node 22），将 Mistral **Vibe Code 订阅**包装成 OpenAI Chat Completions 兼容 API，附带多用户密钥、双额度池监控、并发与短排队控制、用量统计和网页控制台。
 
+> 💡 **推荐使用方式**：建议搭配 **magpie** 食用（链路：`本项目 → magpie → Claude Code / DeepSeek Harness 等 Agent`），由 magpie 负责协议转换（如 Anthropic Messages ↔ OpenAI Chat Completions）与模型路由，实测可顺畅接入 Claude Code、DeepSeek Harness 等工具。
+>
 > 非官方项目，与 Mistral AI 无隶属关系。将个人订阅分发给多人或修改客户端标识可能违反 Mistral 服务条款，请自行评估并承担风险。
 >
 > **测试范围说明**：作者目前仅在**单个上游账号且为教育优惠 $5.99/月 订阅账号**环境下完成实测；多上游账号 / 多上游 Key 的轮询与故障转移逻辑虽已实现，但**未经实测，不保证实际效果**。
@@ -43,6 +45,20 @@ PANEL_PASSWORD='你的面板密码' MISTRAL_KEY='mstrl_xxx' node server.js
 ```
 
 打开 <http://127.0.0.1:3124/> 登录网页控制台即可管理上游账号、用户密钥、并发与白名单。若首次启动未传入密码，会随机生成并写入 `data/initial-password.txt`。
+
+### 本机部署常见坑点（网络与命令行）
+
+- **控制台显示「读取预算失败」且模型列表为空**：
+  - 若本机无法直连 `api.mistral.ai`、必须经由本地代理（如 `http://127.0.0.1:7890`）访问，Node.js 内置 `fetch` 默认不会读取 `HTTP_PROXY` / `HTTPS_PROXY` 环境变量；未装 `undici` 时启动日志会打印 `[代理] 启用失败，回退直连`。
+  - **解决（二选一）**：
+    1. 在项目目录安装 `undici` 后重启：
+       ```bash
+       npm i undici
+       node server.js
+       ```
+       启动日志出现 `[代理] 出站请求经 http://...` 即表示代理已生效；
+    2. 或在代理客户端开启 **TUN / 虚拟网卡模式**，接管本机 Node 进程直连流量。
+- **Windows `cmd.exe` 单引号问题**：Windows CMD 不会剥离参数里的单引号，执行 `--password '12345678'` 会把两侧单引号一并写入密码；在 CMD 下请改用双引号 `--password "12345678"` 或直接不加引号。
 
 ---
 
