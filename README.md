@@ -6,6 +6,10 @@
 
 直连模式下**零运行时依赖**的 Node.js 服务（仅用 Node ≥ 20.3 内置模块，推荐 Node 22），将 Mistral **Vibe Code 订阅**包装成 OpenAI Chat Completions 兼容 API，附带多用户密钥、双额度池监控、并发与短排队控制、用量统计和网页控制台。
 
+> ⚠️ **关于默认 Vibe 出站池的重要说明**：默认走 Vibe 大池功能基于向请求体注入未公开字段 `metadata.call_source: "vibe_code"` 实现，后续 Mistral 官方若调整规则可能随时失效：
+> - **硬拒绝**：上游返回 `422` / `403` 时请求会直接报错中断（不会自动降级到小池），需在控制台「设置」中手动切换至 `API usage` 池；
+> - **静默失效**：上游若忽略该字段但仍返回 `200`，实际流量会落入 `api_budget` 小池；此时设置、状态图标、柱状图与请求日志仍按网关侧配置记为 `Vibe`（非上游扣费回执）。网关已内置**静默失效告警**：持续比对上游 `/v1/billing/budget` 余额变化，一旦检测到 Vibe 出站请求实际扣减了 API 小池而 Vibe 池未变，会在顶部预算卡主动弹出告警。
+>
 > 💡 **推荐使用方式**：建议搭配 **magpie** 食用（链路：`本项目 → magpie → Claude Code / DeepSeek Harness 等 Agent`），由 magpie 负责协议转换（如 Anthropic Messages ↔ OpenAI Chat Completions）与模型路由，实测可顺畅接入 Claude Code、DeepSeek Harness 等工具。
 >
 > 非官方项目，与 Mistral AI 无隶属关系。将个人订阅分发给多人或修改客户端标识可能违反 Mistral 服务条款，请自行评估并承担风险。
@@ -15,7 +19,7 @@
 ## 核心特性
 
 - 🌐 **OpenAI 兼容接口**：`/v1/chat/completions`、`/v1/embeddings`、`/v1/fim/completions`、`/v1/models`，支持 SSE 流式字节透传并从末尾 chunk 读取 `usage` 计费
-- 💳 **双额度池监控 & 出站池切换**：并列展示 `vibe_budget` 与 `api_budget` 月度额度（≥80% 预警）；顶部预算卡实时标示当前出站池状态图标（Vibe 池为顺色图标，API 小池为柔和警醒色图标）；**默认使用 Vibe & Studio 大池**（注入未公开字段 `metadata.call_source = "vibe_code"`，依赖上游行为且可能随时失效），切换到 `API usage` 小池时需二次确认
+- 💳 **双额度池监控 & 出站池切换**：并列展示 `vibe_budget` 与 `api_budget` 月度额度（≥80% 预警）；顶部预算卡实时标示当前出站池状态图标（Vibe 池为顺色图标，API 小池为柔和警醒色图标）；**默认使用 Vibe & Studio 大池**（注入 `metadata.call_source = "vibe_code"`），内置**静默失效告警**（对比上游双池实际扣费变化），切换到 `API usage` 小池时需二次确认
 - 📊 **近 10 天分池用量柱状图**：按 API / Vibe 出站池分色堆叠展示每日请求数与峰值，一目了然
 - 🔑 **多用户密钥管理**：独立 `mvk_…` 密钥，支持按 Key 设置月额度（USD）、有效期、独立模型白名单、**单 Key 最大并发数（in-flight concurrency）**，可随时停用或重置用量
 - 🚦 **上游全局并发上限 & 有界短排队**：支持设置上游全局最大并发数与满并发 FIFO 排队超时（设为 `0` 时满并发直接返回 `429`），普通响应、SSE 流式及客户端断连均自动释放槽位
@@ -155,6 +159,7 @@ Model:    mistral-vibe-cli-latest / mistral-large-4 / codestral-2508 / …
 server.js            HTTP 服务、路由、鉴权、代理转发、并发控制与面板 API
 lib/config.js        配置读写、scrypt 密码哈希、Key 生成
 lib/concurrency.js   单 Key 并发限制器与上游全局并发/FIFO 队列
+lib/pool-drift.js    Vibe 出站池静默失效检测器
 lib/store.js         按天/按池用量统计与日志持久化分页
 lib/mistral.js       上游访问、模型缓存、价格表、预算与 thinking 归一化
 public/              控制台前端（原生 HTML / CSS / JS，无构建步骤）

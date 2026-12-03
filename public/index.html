@@ -63,44 +63,59 @@
   </header>
 
   <section class="budget-card">
-    <div class="budget-main">
-      <div class="budget-pools">
-        <div class="budget-pool">
-          <div class="budget-pool-head">
-            <span class="budget-label">Vibe Code 月度预算</span>
-            <div class="budget-pool-badges">
-              <span id="vibePoolActive" class="pool-active-badge vibe hidden" title="当前出站计费池：Vibe &amp; Studio 大池（推荐）">
-                <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M5.4 8.2 7.2 10l3.6-3.8"/></svg>
-                <span>当前出站</span>
-              </span>
-              <span id="vibeBudgetBadge" class="pill hidden"></span>
+    <div class="budget-row">
+      <div class="budget-main">
+        <div class="budget-pools">
+          <div class="budget-pool">
+            <div class="budget-pool-head">
+              <span class="budget-label">Vibe Code 月度预算</span>
+              <div class="budget-pool-badges">
+                <span id="vibePoolActive" class="pool-active-badge vibe hidden" title="当前出站计费池：Vibe &amp; Studio 大池（推荐）">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M5.4 8.2 7.2 10l3.6-3.8"/></svg>
+                  <span>当前出站</span>
+                </span>
+                <span id="vibeBudgetBadge" class="pill hidden"></span>
+              </div>
             </div>
+            <div class="budget-value"><span id="budgetUsed">—</span><span class="dim" id="budgetTotal"></span></div>
+            <div class="progress"><div id="budgetBar" class="progress-fill"></div></div>
+            <div class="dim small budget-meta" id="budgetReset">—</div>
           </div>
-          <div class="budget-value"><span id="budgetUsed">—</span><span class="dim" id="budgetTotal"></span></div>
-          <div class="progress"><div id="budgetBar" class="progress-fill"></div></div>
-          <div class="dim small budget-meta" id="budgetReset">—</div>
-        </div>
-        <div class="budget-pool api-budget" id="apiBudgetBox">
-          <div class="budget-pool-head">
-            <span class="budget-label">API 月度额度 <span class="pool-note">第三方工具 / 网关</span></span>
-            <div class="budget-pool-badges">
-              <span id="apiPoolActive" class="pool-active-badge api-warn hidden" title="当前正在使用 API 小池，建议在「设置」中切回 Vibe &amp; Studio 大池">
-                <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 5v3.5M8 11h.01"/></svg>
-                <span>当前出站</span>
-              </span>
-              <span id="apiBudgetBadge" class="pill hidden"></span>
+          <div class="budget-pool api-budget" id="apiBudgetBox">
+            <div class="budget-pool-head">
+              <span class="budget-label">API 月度额度 <span class="pool-note">第三方工具 / 网关</span></span>
+              <div class="budget-pool-badges">
+                <span id="apiPoolActive" class="pool-active-badge api-warn hidden" title="当前正在使用 API 小池，建议在「设置」中切回 Vibe &amp; Studio 大池">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 5v3.5M8 11h.01"/></svg>
+                  <span>当前出站</span>
+                </span>
+                <span id="apiBudgetBadge" class="pill hidden"></span>
+              </div>
             </div>
+            <div class="budget-value"><span id="apiBudgetUsed">—</span><span class="dim" id="apiBudgetTotal"></span></div>
+            <div class="progress"><div id="apiBudgetBar" class="progress-fill"></div></div>
+            <div class="dim small budget-meta" id="apiBudgetMeta">—</div>
           </div>
-          <div class="budget-value"><span id="apiBudgetUsed">—</span><span class="dim" id="apiBudgetTotal"></span></div>
-          <div class="progress"><div id="apiBudgetBar" class="progress-fill"></div></div>
-          <div class="dim small budget-meta" id="apiBudgetMeta">—</div>
         </div>
       </div>
+      <div class="budget-side">
+        <div><span class="dim">本月请求</span><strong id="monthRequests">—</strong></div>
+        <div><span class="dim">本月 tokens</span><strong id="monthTokens">—</strong></div>
+        <div><span class="dim">本月估算费用</span><strong id="monthCost">—</strong></div>
+      </div>
     </div>
-    <div class="budget-side">
-      <div><span class="dim">本月请求</span><strong id="monthRequests">—</strong></div>
-      <div><span class="dim">本月 tokens</span><strong id="monthTokens">—</strong></div>
-      <div><span class="dim">本月估算费用</span><strong id="monthCost">—</strong></div>
+    <div id="poolDriftAlert" class="drift-alert hidden" role="alert">
+      <div class="drift-alert-main">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2 14.2 13H1.8L8 2.2Z"/><path d="M8 6.2v3.2M8 11.4h.01"/></svg>
+        <div class="drift-alert-text">
+          <strong>Vibe 池可能已静默失效</strong>
+          <span id="poolDriftMsg"></span>
+        </div>
+      </div>
+      <div class="drift-alert-actions">
+        <button type="button" id="driftGoSettings" class="mini">前往设置</button>
+        <button type="button" id="driftResetBtn" class="mini">重新监测</button>
+      </div>
     </div>
   </section>
 

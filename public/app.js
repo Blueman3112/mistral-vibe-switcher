@@ -183,6 +183,18 @@ $('#logoutBtn').addEventListener('click', async () => {
 
 $('#refreshBtn').addEventListener('click', () => loadState(true, true));
 
+$('#driftGoSettings')?.addEventListener('click', () => {
+  $('#tabs button[data-tab="settings"]')?.click();
+});
+
+$('#driftResetBtn')?.addEventListener('click', async () => {
+  try {
+    await api('/api/budget?force=1&resetDrift=1');
+    await loadState();
+    toast('已重置基线，继续监测');
+  } catch (err) { toast(err.message, 'err'); }
+});
+
 /* ---------------- 标签页 ---------------- */
 
 $('#tabs').addEventListener('click', (e) => {
@@ -555,6 +567,19 @@ function renderBudget() {
   const activePool = normalizeBillingPool(S.config.settings?.billingPool);
   $('#vibePoolActive')?.classList.toggle('hidden', activePool !== 'vibe');
   $('#apiPoolActive')?.classList.toggle('hidden', activePool !== 'api');
+
+  const driftEl = $('#poolDriftAlert');
+  const driftMsgEl = $('#poolDriftMsg');
+  const drift = S.poolDrift;
+  if (driftEl && driftMsgEl) {
+    if (drift?.detected && activePool === 'vibe') {
+      driftMsgEl.textContent = `检测到近期 ${drift.vibeReqs} 次 Vibe 出站请求实际扣减了 API 小池（+${fmtUsd(drift.deltaApi)}），而 Vibe 池余额未变化，metadata.call_source 规则可能已失效。`;
+      driftEl.classList.remove('hidden');
+    } else {
+      driftEl.classList.add('hidden');
+      driftMsgEl.textContent = '';
+    }
+  }
 
   const keys = Object.values(S.usage?.keys || {});
   const sum = keys.reduce((acc, item) => ({

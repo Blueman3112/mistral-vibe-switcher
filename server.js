@@ -10,6 +10,7 @@ import {
 } from './lib/config.js';
 import { UsageStore, LogStore } from './lib/store.js';
 import { KeyConcurrencyLimiter, UpstreamConcurrencyLimiter } from './lib/concurrency.js';
+import { PoolDriftDetector } from './lib/pool-drift.js';
 import {
   initOutboundProxy, fetchModels, fetchBudget, cachedModels, chatModels,
   costOf, upstreamFetch, invalidateCaches, mistralBody, applyCallSource,
@@ -34,6 +35,7 @@ const usage = new UsageStore(DATA_DIR);
 const logs = new LogStore(DATA_DIR, config.settings.maxLogs);
 const keyLimiter = new KeyConcurrencyLimiter();
 const upstreamLimiter = new UpstreamConcurrencyLimiter();
+const poolDrift = new PoolDriftDetector();
 
 await initOutboundProxy(config);
 
@@ -290,6 +292,9 @@ function recordRequest({ key, account, model, requestedModel, transformed, billi
       usage: { prompt_tokens: promptTokens, completion_tokens: completionTokens },
       costUsd: cost || 0,
     });
+  }
+  if (status >= 200 && status < 300 && billingPool) {
+    poolDrift.recordSuccess(billingPool);
   }
   logs.add({
     keyId: key?.id || null,
@@ -673,6 +678,13 @@ async function apiState(req, res, url) {
     capabilities: m.capabilities,
   }));
   state.budget = account ? await withTimeout(fetchBudget(config, account, { force }), 8000, null) : null;
+  const activePool = config.settings.billingPool === 'api' ? 'api' : 'vibe';
+  if (account && state.budget?.budget) {
+    poolDrift.observe({ accountId: account.id, billingPool: activePool, budget: state.budget.budget });
+  } else if (activePool !== 'vibe') {
+    poolDrift.reset();
+  }
+  state.poolDrift = poolDrift.status();
   sendJSON(res, 200, state);
 }
 
@@ -843,6 +855,7 @@ async function apiSettings(req, res) {
   if (s.maxLogs !== undefined) next.maxLogs = Math.max(50, Math.min(5000, Number(s.maxLogs) || 500));
   if (s.logBody !== undefined) next.logBody = !!s.logBody;
   if (s.exposeBilling !== undefined) next.exposeBilling = !!s.exposeBilling;
+  const prevPool = config.settings.billingPool === 'api' ? 'api' : 'vibe';
   if (s.billingPool !== undefined) next.billingPool = s.billingPool === 'api' ? 'api' : 'vibe';
   if (s.upstreamMaxConcurrency !== undefined) {
     next.upstreamMaxConcurrency = parseBoundedInt(s.upstreamMaxConcurrency, 0, 0, 1000);
@@ -851,6 +864,9 @@ async function apiSettings(req, res) {
     next.upstreamQueueTimeoutMs = parseBoundedInt(s.upstreamQueueTimeoutMs, 10000, 0, 120000);
   }
   config.settings = next;
+  if ((config.settings.billingPool === 'api' ? 'api' : 'vibe') !== prevPool) {
+    poolDrift.reset();
+  }
   upstreamLimiter.drain(config.settings.upstreamMaxConcurrency);
 
   if (body.strategy !== undefined) {
@@ -957,9 +973,15 @@ async function apiBudget(req, res, url) {
   const account = config.accounts.find((a) => a.enabled);
   if (!account) return sendError(res, 503, '尚未配置可用账号');
   const force = url.searchParams.get('force') === '1';
+  const resetDrift = url.searchParams.get('resetDrift') === '1';
   const data = await withTimeout(fetchBudget(config, account, { force }), 15000, null);
   if (!data) return sendError(res, 504, '读取上游预算超时');
-  sendJSON(res, 200, data);
+  const activePool = config.settings.billingPool === 'api' ? 'api' : 'vibe';
+  if (resetDrift) poolDrift.reset();
+  if (data.budget) {
+    poolDrift.observe({ accountId: account.id, billingPool: activePool, budget: data.budget });
+  }
+  sendJSON(res, 200, { ...data, poolDrift: poolDrift.status() });
 }
 
 async function apiModels(req, res, url) {
